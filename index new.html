@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ضبط وقت الكاميرات DVR - التهامي جروب</title>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3/index.min.js"></script> <!-- مكتبة للتواريخ -->
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f0f0; text-align: center; padding: 20px; }
+        h1 { color: #333; }
+        .section { margin: 20px 0; padding: 10px; background: white; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        select, button { margin: 5px; padding: 8px; font-size: 16px; }
+        .row { display: flex; justify-content: center; flex-wrap: wrap; }
+        .row div { margin: 5px; }
+        .result { margin-top: 20px; font-weight: bold; }
+        .error { color: red; }
+        .success { color: green; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>ضبط وقت الكاميرات DVR - التهامي جروب</h1>
+    <p>تم التطوير بواسطة المهندس مهند إيهاب التهامي، خبير هندسة البرمجيات والمتخصص في تطوير الأنظمة الأمنية المتقدمة</p>
+
+    <!-- قسم 1: الوقت الحقيقي -->
+    <div class="section">
+        <h2>الوقت الحقيقي:</h2>
+        <div class="row">
+            <div><label>السنة: <select id="real-year"></select></label></div>
+            <div><label>الشهر: <select id="real-month"></select></label></div>
+            <div><label>اليوم: <select id="real-day"></select></label></div>
+            <div><label>الساعة: <select id="real-hour"></select></label></div>
+            <div><span>:</span></div>
+            <div><label>الدقيقة: <select id="real-minute"></select></label></div>
+        </div>
+        <button onclick="getCurrentTime()">جلب الوقت الحالي</button>
+    </div>
+
+    <!-- قسم 2: الوقت على الكاميرا -->
+    <div class="section">
+        <h2>الوقت على الكاميرا:</h2>
+        <div class="row">
+            <div><label>السنة: <select id="camera-year"></select></label></div>
+            <div><label>الشهر: <select id="camera-month"></select></label></div>
+            <div><label>اليوم: <select id="camera-day"></select></label></div>
+            <div><label>الساعة: <select id="camera-hour"></select></label></div>
+            <div><span>:</span></div>
+            <div><label>الدقيقة: <select id="camera-minute"></select></label></div>
+        </div>
+    </div>
+
+    <!-- قسم 3: الوقت المرغوب حقيقيًا -->
+    <div class="section">
+        <h2>الوقت المرغوب حقيقيًا:</h2>
+        <div class="row">
+            <div><label>السنة: <select id="desired-year"></select></label></div>
+            <div><label>الشهر: <select id="desired-month"></select></label></div>
+            <div><label>اليوم: <select id="desired-day"></select></label></div>
+            <div><label>الساعة: <select id="desired-hour"></select></label></div>
+            <div><span>:</span></div>
+            <div><label>الدقيقة: <select id="desired-minute"></select></label></div>
+        </div>
+    </div>
+
+    <!-- زر الحساب -->
+    <button onclick="calculateOffset()">احسب</button>
+
+    <!-- نتائج -->
+    <div id="results" class="result"></div>
+
+    <script>
+        // ملء الـ dropdowns
+        function populateSelects() {
+            const years = Array.from({length: 201}, (_, i) => 2000 + i); // 2000-2200
+            const months = Array.from({length: 12}, (_, i) => i + 1);
+            const days = Array.from({length: 31}, (_, i) => i + 1);
+            const hours = Array.from({length: 24}, (_, i) => String(i).padStart(2, '0'));
+            const minutes = Array.from({length: 60}, (_, i) => String(i).padStart(2, '0'));
+
+            ['real', 'camera', 'desired'].forEach(prefix => {
+                const yearSelect = document.getElementById(`${prefix}-year`);
+                const monthSelect = document.getElementById(`${prefix}-month`);
+                const daySelect = document.getElementById(`${prefix}-day`);
+                const hourSelect = document.getElementById(`${prefix}-hour`);
+                const minuteSelect = document.getElementById(`${prefix}-minute`);
+
+                years.forEach(y => yearSelect.add(new Option(y, y)));
+                months.forEach(m => monthSelect.add(new Option(m, m)));
+                days.forEach(d => daySelect.add(new Option(d, d)));
+                hours.forEach(h => hourSelect.add(new Option(h, h)));
+                minutes.forEach(m => minuteSelect.add(new Option(m, m)));
+            });
+
+            // قيم افتراضية
+            document.getElementById('real-year').value = 2023;
+            document.getElementById('real-month').value = 1;
+            document.getElementById('real-day').value = 1;
+            document.getElementById('real-hour').value = '14';
+            document.getElementById('real-minute').value = '30';
+
+            document.getElementById('camera-year').value = 2023;
+            document.getElementById('camera-month').value = 1;
+            document.getElementById('camera-day').value = 1;
+            document.getElementById('camera-hour').value = '15';
+            document.getElementById('camera-minute').value = '00';
+
+            document.getElementById('desired-year').value = 2023;
+            document.getElementById('desired-month').value = 1;
+            document.getElementById('desired-day').value = 1;
+            document.getElementById('desired-hour').value = '22';
+            document.getElementById('desired-minute').value = '32';
+        }
+
+        // جلب الوقت الحالي
+        function getCurrentTime() {
+            const now = new Date();
+            document.getElementById('real-year').value = now.getFullYear();
+            document.getElementById('real-month').value = now.getMonth() + 1;
+            document.getElementById('real-day').value = now.getDate();
+            document.getElementById('real-hour').value = String(now.getHours()).padStart(2, '0');
+            document.getElementById('real-minute').value = String(now.getMinutes()).padStart(2, '0');
+        }
+
+        // التحقق من التاريخ
+        function isValidDate(year, month, day) {
+            const date = new Date(year, month - 1, day);
+            return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+        }
+
+        // حساب الفرق
+        function calculateOffset() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+
+            try {
+                const real = {
+                    year: +document.getElementById('real-year').value,
+                    month: +document.getElementById('real-month').value,
+                    day: +document.getElementById('real-day').value,
+                    hour: document.getElementById('real-hour').value,
+                    minute: document.getElementById('real-minute').value
+                };
+                const camera = {
+                    year: +document.getElementById('camera-year').value,
+                    month: +document.getElementById('camera-month').value,
+                    day: +document.getElementById('camera-day').value,
+                    hour: document.getElementById('camera-hour').value,
+                    minute: document.getElementById('camera-minute').value
+                };
+                const desired = {
+                    year: +document.getElementById('desired-year').value,
+                    month: +document.getElementById('desired-month').value,
+                    day: +document.getElementById('desired-day').value,
+                    hour: document.getElementById('desired-hour').value,
+                    minute: document.getElementById('desired-minute').value
+                };
+
+                // التحقق
+                if (!isValidDate(real.year, real.month, real.day)) throw new Error('تاريخ الوقت الحقيقي غير صحيح');
+                if (!isValidDate(camera.year, camera.month, camera.day)) throw new Error('تاريخ الوقت على الكاميرا غير صحيح');
+                if (!isValidDate(desired.year, desired.month, desired.day)) throw new Error('تاريخ الوقت المرغوب غير صحيح');
+
+                // تحويل لـ Date
+                const realTime = new Date(`${real.year}-${String(real.month).padStart(2, '0')}-${String(real.day).padStart(2, '0')}T${real.hour}:${real.minute}`);
+                const cameraTime = new Date(`${camera.year}-${String(camera.month).padStart(2, '0')}-${String(camera.day).padStart(2, '0')}T${camera.hour}:${camera.minute}`);
+                const desiredTime = new Date(`${desired.year}-${String(desired.month).padStart(2, '0')}-${String(desired.day).padStart(2, '0')}T${desired.hour}:${desired.minute}`);
+
+                // حساب الفرق بالساعات
+                const offsetMs = cameraTime - realTime;
+                const offsetHours = offsetMs / (1000 * 60 * 60);
+
+                resultsDiv.innerHTML += `<p class="success">الفرق: ${offsetHours.toFixed(2)} ساعة (إيجابي = الكاميرا متأخرة، سلبي = متقدمة).</p>`;
+
+                // الوقت المرغوب على الكاميرا
+                const desiredCameraTime = new Date(desiredTime.getTime() + offsetMs);
+                const formatted = desiredCameraTime.toISOString().slice(0, 16).replace('T', ' ');
+                resultsDiv.innerHTML += `<p class="info">الوقت المفروض على الكاميرا: ${formatted}</p>`;
+
+            } catch (e) {
+                resultsDiv.innerHTML = `<p class="error">خطأ: ${e.message}. تأكد من صحة البيانات.</p>`;
+            }
+        }
+
+        // تشغيل عند تحميل الصفحة
+        window.onload = populateSelects;
+    </script>
+</body>
+</html>
